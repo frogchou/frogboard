@@ -238,6 +238,8 @@ pub fn run() {
             desktop::copy_png,
             desktop::save_png,
             desktop::copy_text,
+            desktop::clipboard_history::list_clipboard_records,
+            desktop::clipboard_history::load_clipboard_record,
             models::model_settings_load,
             models::model_settings_save,
             models::model_action_run,

@@ -117,37 +117,85 @@ fn available(format: u32) -> bool {
     format != 0 && unsafe { IsClipboardFormatAvailable(format) }.is_ok()
 }
 
-pub(super) fn read(owner: HWND) -> Result<Content, String> {
-    let lock = Open::new(owner)?;
+enum Image {
+    Png(Vec<u8>),
+    Bitmap(capture::Pixels),
+}
+
+impl Image {
+    fn encode(self) -> Result<Content, String> {
+        match self {
+            Self::Png(bytes) => Ok(Content::Png(bytes)),
+            Self::Bitmap(pixels) => pixels.into_png().map(Content::Png),
+        }
+    }
+}
+
+// The caller holds the clipboard open while inspecting either representation.
+fn read_image() -> Result<Option<Image>, String> {
     let png = png_format();
     if available(png) {
         if let Ok(data) = read_block(png) {
             if data.starts_with(PNG_MAGIC) {
-                return Ok(Content::Png(data));
+                return Ok(Some(Image::Png(data)));
             }
         }
     }
     if available(u32::from(CF_BITMAP.0)) {
         let handle = unsafe { GetClipboardData(CF_BITMAP.0.into()) }.map_err(err)?;
-        let pixels = capture::bitmap_pixels(HBITMAP(handle.0))?;
+        return capture::bitmap_pixels(HBITMAP(handle.0))
+            .map(Image::Bitmap)
+            .map(Some);
+    }
+    Ok(None)
+}
+
+fn read_text() -> Result<Option<Content>, String> {
+    if !available(CF_UNICODETEXT.0.into()) {
+        return Ok(None);
+    }
+    let bytes = read_block(CF_UNICODETEXT.0.into())?;
+    let units: Vec<_> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .copied()
+        .map(u16::from_le_bytes)
+        .take_while(|unit| *unit != 0)
+        .collect();
+    Ok((!units.is_empty()).then(|| Content::Text(String::from_utf16_lossy(&units))))
+}
+
+pub(super) fn read(owner: HWND) -> Result<Content, String> {
+    let lock = Open::new(owner)?;
+    if let Some(image) = read_image()? {
         drop(lock);
-        return pixels.into_png().map(Content::Png);
+        return image.encode();
     }
-    if available(CF_UNICODETEXT.0.into()) {
-        let bytes = read_block(CF_UNICODETEXT.0.into())?;
-        let units: Vec<_> = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .copied()
-            .map(u16::from_le_bytes)
-            .take_while(|unit| *unit != 0)
-            .collect();
-        if !units.is_empty() {
-            return Ok(Content::Text(String::from_utf16_lossy(&units)));
-        }
+    Ok(read_text()?.unwrap_or(Content::Empty))
+}
+
+pub(super) fn recordable(
+    owner: HWND,
+    previous: Option<u32>,
+) -> Result<(u32, [Result<Option<Content>, String>; 2]), String> {
+    let lock = Open::new(owner)?;
+    let sequence = unsafe { GetClipboardSequenceNumber() };
+    if Some(sequence) == previous {
+        return Ok((sequence, [Ok(None), Ok(None)]));
     }
-    Ok(Content::Empty)
+    let text = read_text();
+    let image = read_image();
+    // Delayed rendering can advance the sequence while reading the data.
+    let sequence = unsafe { GetClipboardSequenceNumber() };
+    drop(lock);
+    Ok((
+        sequence,
+        [
+            text,
+            image.and_then(|image| image.map(Image::encode).transpose()),
+        ],
+    ))
 }
 
 pub(super) fn write_text(owner: HWND, text: &str) -> Result<(), String> {

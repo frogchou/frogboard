@@ -1,6 +1,6 @@
 [package]
 name = "frogboard"
-version = "0.1.10"
+version = "0.1.11"
 edition = "2021"
 description = "青蛙跳板 Windows desktop workspace"
 publish = false

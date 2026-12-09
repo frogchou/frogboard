@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { ArrowDownLeft, ArrowLeft, Check, ChevronDown, Clipboard, Copy, FileImage, FileText, Keyboard, Languages, PenLine, RefreshCw, Save, Scan, Settings2 } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeft, Check, ChevronDown, Clipboard, ClipboardList, Copy, FileImage, FileText, Keyboard, Languages, PenLine, RefreshCw, Save, Scan, Settings2 } from 'lucide-react'
 import Editor from './editor/Editor'
 import HistoryList from './history/HistoryList'
+import ClipboardRecords from './clipboard/ClipboardRecords'
 import GeneralSettings from './general/GeneralSettings'
 import { recordHistory } from './general/preferences'
 import { saveOperation, type Operation } from './history/store'
@@ -18,6 +19,7 @@ import { useNotify } from './feedback/Feedback'
 
 const tabs = [
   { id: 'work', name: '工作台', icon: Clipboard },
+  { id: 'clipboard-records', name: '剪切板记录', icon: ClipboardList },
   { id: 'history', name: '历史记录', icon: History },
   { id: 'chats', name: '会话', icon: MessagesSquare },
 ] as const
@@ -229,6 +231,8 @@ export default function App() {
         </div>}
         <div id="work-panel" role={reading ? undefined : 'tabpanel'} aria-labelledby={reading ? undefined : view + '-tab'}>
         {view === 'chats' ? <Conversations chat={chat} onSettings={() => openView('models')}/> :
+          view === 'clipboard-records' ? <ClipboardRecords onRestore={(input, id) =>
+            accept({ ...input, id: -id, mode: 'clipboard' })}/> :
           view === 'history' ? <HistoryList revision={historyRevision} onRestore={restoreOperation}/> : <>
         <div className="title-line"><div><h1>{reading ? '划词翻译' : '剪贴板工作台'}</h1>
           {!reading && <p>{valid ? valid.kind === 'image' ? '图片快照' : '文字快照' : '读取当前内容，选择下一步操作。'}</p>}</div>

@@ -1,5 +1,7 @@
 mod capture;
 mod clipboard;
+pub(crate) mod clipboard_history;
+mod clipboard_store;
 mod selection;
 #[cfg(test)]
 mod window_tests;
@@ -206,6 +208,7 @@ pub fn enable_selection(enabled: bool) {
 }
 pub fn init(app: &AppHandle) {
     selection::init(app.clone());
+    clipboard_history::init(app.clone());
 }
 
 pub fn start(app: &AppHandle, mode: &str) -> Result<(), String> {
