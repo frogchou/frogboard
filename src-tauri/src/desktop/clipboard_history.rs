@@ -67,7 +67,7 @@ fn listen(app: &AppHandle) -> Result<(), String> {
             ..Default::default()
         }) == 0
         {
-            return Err(err(windows::core::Error::from_win32()));
+            return Err(err(windows::core::Error::from_thread()));
         }
         CreateWindowExW(
             WINDOW_EX_STYLE::default(),
@@ -103,7 +103,7 @@ fn listen(app: &AppHandle) -> Result<(), String> {
         let mut message = MSG::default();
         loop {
             match unsafe { GetMessageW(&mut message, None, 0, 0) }.0 {
-                -1 => return Err(err(windows::core::Error::from_win32())),
+                -1 => return Err(err(windows::core::Error::from_thread())),
                 0 => break,
                 _ if message.hwnd == hwnd && message.message == WM_CLIPBOARDUPDATE => snapshot(),
                 _ => unsafe {

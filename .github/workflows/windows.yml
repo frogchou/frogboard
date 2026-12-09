@@ -23,7 +23,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Run Rust tests
+        shell: pwsh
+        run: |
+          cargo test --locked --manifest-path src-tauri/Cargo.toml 2>&1 | Tee-Object -Variable cargoOutput
+          $result = $LASTEXITCODE
+          if ($result -ne 0) {
+            $cargoOutput | Select-String '^error[:\[]|panicked at|--- FAILED' | ForEach-Object {
+              $line = $_.Line.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error::$line"
+            }
+            exit $result
+          }
       - run: npm run package
       - uses: actions/upload-artifact@v4
         with:
